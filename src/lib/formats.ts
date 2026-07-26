@@ -527,7 +527,7 @@ export function outputFileName(
 ): string {
 	if (
 		source.id === "zoom" &&
-		/^double_click_to_convert_0?1\.zoom$/i.test(inputName)
+		/^double_click_to_convert_0?[12]\.zoom$/i.test(inputName)
 	)
 		return `recovered-recording${target.extensions[0]}`;
 	const extension = extensionOf(inputName);

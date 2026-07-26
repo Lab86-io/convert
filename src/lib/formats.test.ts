@@ -73,6 +73,12 @@ describe("conversion graph", () => {
 			"wav",
 		]);
 		expect(getConversionPath("zoom", "mp4")?.engine).toBe("zoom");
+		const zoom = formatsById.get("zoom");
+		const mp4 = formatsById.get("mp4");
+		if (!zoom || !mp4) throw new Error("Zoom conversion formats are missing");
+		expect(outputFileName("double_click_to_convert_02.zoom", zoom, mp4)).toBe(
+			"recovered-recording.mp4",
+		);
 	});
 
 	it("keeps unsupported graph edges closed", () => {

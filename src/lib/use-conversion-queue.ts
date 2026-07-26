@@ -54,6 +54,62 @@ function release(item: QueueItem): void {
 	if (item.url) URL.revokeObjectURL(item.url);
 }
 
+function zoomPairIdentity(
+	fileName: string,
+): { key: string; part: "01" | "02" } | null {
+	const match = /^(.*)_0?([12])\.zoom$/i.exec(fileName);
+	if (!match) return null;
+	return {
+		key: match[1].toLowerCase(),
+		part: match[2] === "1" ? "01" : "02",
+	};
+}
+
+function collapseZoomPairs(items: QueueItem[]): QueueItem[] {
+	const groups = new Map<
+		string,
+		Partial<Record<"01" | "02", { index: number; item: QueueItem }>>
+	>();
+
+	for (let index = 0; index < items.length; index += 1) {
+		const item = items[index];
+		if (item.source.id !== "zoom") continue;
+		const identity = zoomPairIdentity(item.file.name);
+		if (!identity) continue;
+		const group = groups.get(identity.key) ?? {};
+		if (!group[identity.part]) group[identity.part] = { index, item };
+		groups.set(identity.key, group);
+	}
+
+	const replacements = new Map<number, QueueItem>();
+	const removed = new Set<number>();
+	for (const group of groups.values()) {
+		const one = group["01"];
+		const two = group["02"];
+		if (!one || !two) continue;
+
+		const media = two.item.file.size > one.item.file.size ? two : one;
+		const companion = media === one ? two : one;
+		const destination = Math.min(one.index, two.index);
+		release(companion.item);
+		replacements.set(destination, {
+			...media.item,
+			zoom: {
+				...media.item.zoom,
+				companionName: companion.item.file.name,
+			},
+		});
+		removed.add(one.index);
+		removed.add(two.index);
+	}
+
+	return items.flatMap((item, index) => {
+		const replacement = replacements.get(index);
+		if (replacement) return [replacement];
+		return removed.has(index) ? [] : [item];
+	});
+}
+
 export function useConversionQueue() {
 	const [items, setItems] = useState<QueueItem[]>([]);
 	const [rejectedNames, setRejectedNames] = useState<string[]>([]);
@@ -190,9 +246,6 @@ export function useConversionQueue() {
 
 	const addFiles = useCallback((files: Iterable<File>) => {
 		const incoming = [...files];
-		const incomingNames = new Map(
-			incoming.map((file) => [file.name.toLowerCase(), file]),
-		);
 		const accepted: QueueItem[] = [];
 		const rejected: string[] = [];
 		for (const file of incoming) {
@@ -207,18 +260,6 @@ export function useConversionQueue() {
 				rejected.push(file.name);
 				continue;
 			}
-			const pairedMediaName =
-				source.id === "zoom" && /_02\.zoom$/i.test(file.name)
-					? file.name.replace(/_02\.zoom$/i, "_01.zoom").toLowerCase()
-					: null;
-			if (pairedMediaName && incomingNames.has(pairedMediaName)) continue;
-			const companionName =
-				source.id === "zoom" && /_01\.zoom$/i.test(file.name)
-					? file.name.replace(/_01\.zoom$/i, "_02.zoom").toLowerCase()
-					: null;
-			const companion = companionName
-				? incomingNames.get(companionName)
-				: undefined;
 			accepted.push({
 				id: makeId(),
 				file,
@@ -228,12 +269,12 @@ export function useConversionQueue() {
 				outputName: outputFileName(file.name, source, target),
 				status: source.id === "zoom" ? "analyzing" : "ready",
 				progress: 0,
-				zoom:
-					source.id === "zoom" ? { companionName: companion?.name } : undefined,
+				zoom: source.id === "zoom" ? {} : undefined,
 			});
 		}
 		setRejectedNames(rejected);
-		if (accepted.length > 0) setItems((previous) => [...previous, ...accepted]);
+		if (accepted.length > 0)
+			setItems((previous) => collapseZoomPairs([...previous, ...accepted]));
 	}, []);
 
 	const changeTarget = useCallback((id: string, targetId: string) => {

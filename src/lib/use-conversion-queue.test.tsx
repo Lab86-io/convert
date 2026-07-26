@@ -65,14 +65,56 @@ describe("useConversionQueue", () => {
 		const { result } = renderHook(() => useConversionQueue());
 		act(() =>
 			result.current.addFiles([
-				new File(["media"], "double_click_to_convert_01.zoom"),
-				new File(["control"], "double_click_to_convert_02.zoom"),
+				new File([new Uint8Array(100)], "double_click_to_convert_01.zoom"),
+				new File([new Uint8Array(10)], "double_click_to_convert_02.zoom"),
 			]),
 		);
 		expect(result.current.items).toHaveLength(1);
 		expect(result.current.items[0].source.id).toBe("zoom");
+		expect(result.current.items[0].file.name).toBe(
+			"double_click_to_convert_01.zoom",
+		);
 		expect(result.current.items[0].zoom?.companionName).toBe(
 			"double_click_to_convert_02.zoom",
+		);
+	});
+
+	it("uses the larger Zoom pair member when the media suffix is reversed", () => {
+		const { result } = renderHook(() => useConversionQueue());
+		act(() =>
+			result.current.addFiles([
+				new File([new Uint8Array(10)], "double_click_to_convert_01.zoom"),
+				new File([new Uint8Array(100)], "double_click_to_convert_02.zoom"),
+			]),
+		);
+		expect(result.current.items).toHaveLength(1);
+		expect(result.current.items[0].file.name).toBe(
+			"double_click_to_convert_02.zoom",
+		);
+		expect(result.current.items[0].outputName).toBe("recovered-recording.mp4");
+		expect(result.current.items[0].zoom?.companionName).toBe(
+			"double_click_to_convert_01.zoom",
+		);
+	});
+
+	it("pairs Zoom files added in separate selections", () => {
+		const { result } = renderHook(() => useConversionQueue());
+		act(() =>
+			result.current.addFiles([
+				new File([new Uint8Array(10)], "double_click_to_convert_01.zoom"),
+			]),
+		);
+		act(() =>
+			result.current.addFiles([
+				new File([new Uint8Array(100)], "double_click_to_convert_02.zoom"),
+			]),
+		);
+		expect(result.current.items).toHaveLength(1);
+		expect(result.current.items[0].file.name).toBe(
+			"double_click_to_convert_02.zoom",
+		);
+		expect(result.current.items[0].zoom?.companionName).toBe(
+			"double_click_to_convert_01.zoom",
 		);
 	});
 

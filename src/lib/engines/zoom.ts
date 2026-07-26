@@ -219,16 +219,11 @@ export function decodeZoomRecording(
 		return invalidFile(
 			"This file does not contain a recognized Zoom recording header.",
 		);
-	if (uint32(4) !== ZOOM_PACKET_TRAILER) {
-		if (uint32(4) === 64)
-			throw new ZoomRecoveryError(
-				"This is Zoom's small _02 control file. Add the larger _01.zoom media file to recover the recording.",
-				"CONTROL_FILE",
-			);
-		return invalidFile(
-			"This Zoom file uses an unsupported control-file layout.",
+	if (uint32(4) !== ZOOM_PACKET_TRAILER)
+		throw new ZoomRecoveryError(
+			"This appears to be Zoom control metadata, not recording media. Add the other matching .zoom file; it is usually the larger file.",
+			"CONTROL_FILE",
 		);
-	}
 	if (bytes.byteLength < ZOOM_FILE_HEADER_BYTES)
 		throw new ZoomRecoveryError(
 			"The Zoom recording header is truncated.",
@@ -397,10 +392,10 @@ export function decodeZoomRecording(
 		(track) => {
 			const firstDecodableTimestamp =
 				track.firstIdrTimestamp ?? track.firstTimestamp;
-			const decodablePacketCount = Math.max(
-				0,
-				track.packetCount - (track.firstIdrIndex ?? 0),
-			);
+			const decodablePacketCount =
+				track.firstIdrIndex === null
+					? 0
+					: Math.max(0, track.packetCount - track.firstIdrIndex);
 			const duration = Math.max(
 				1,
 				track.lastTimestamp - firstDecodableTimestamp,
@@ -454,9 +449,9 @@ export function decodeZoomRecording(
 		const source = tracks.get(
 			`${summaryTrack.kind === "screen" ? MEDIA_SCREEN : MEDIA_CAMERA}:${summaryTrack.id}`,
 		);
-		if (!source || extractMode !== "all")
+		if (!source || extractMode !== "all" || source.firstIdrIndex === null)
 			return { ...summaryTrack, data: new Uint8Array() };
-		const start = source.firstIdrIndex ?? 0;
+		const start = source.firstIdrIndex;
 		const recoverableParts = source.parts.slice(start);
 		return {
 			...summaryTrack,
@@ -525,6 +520,83 @@ function gridFilter(
 	return { filter: filters.join(";"), outputLabel: "vout" };
 }
 
+function rawVideoInputArgs(
+	name: string,
+	track: ZoomVideoTrackSummary,
+): string[] {
+	return [
+		"-fflags",
+		"+genpts+discardcorrupt",
+		"-err_detect",
+		"ignore_err",
+		"-framerate",
+		track.frameRate.toFixed(2),
+		"-i",
+		name,
+	];
+}
+
+function rawAudioInputArgs(name: string, audio: ZoomAudioSummary): string[] {
+	return [
+		"-f",
+		"s16le",
+		"-ar",
+		String(audio.sampleRate),
+		"-ac",
+		String(audio.channels),
+		"-i",
+		name,
+	];
+}
+
+function videoOutputArgs(
+	tracks: readonly ZoomVideoTrackSummary[],
+	audioInputIndex: number | null,
+	audio: ZoomAudioSummary | null,
+	crf: number,
+	audioBitrate: number,
+): string[] {
+	const mediaStarts = [
+		...tracks.map((track) => track.firstDecodableTimestamp),
+		...(audioInputIndex !== null && audio ? [audio.firstTimestamp] : []),
+	].filter((timestamp) => timestamp > 0);
+	const globalStart = mediaStarts.length ? Math.min(...mediaStarts) : 0;
+	const { filter, outputLabel } = gridFilter(tracks, globalStart);
+	const output = ["-filter_complex", filter, "-map", `[${outputLabel}]`];
+	if (audioInputIndex !== null) output.push("-map", `${audioInputIndex}:a:0`);
+	output.push(
+		"-r",
+		"30",
+		"-c:v",
+		"libx264",
+		"-preset",
+		"ultrafast",
+		"-crf",
+		String(crf),
+		"-pix_fmt",
+		"yuv420p",
+	);
+	if (audioInputIndex !== null)
+		output.push("-c:a", "aac", "-b:a", `${audioBitrate}k`, "-shortest");
+	else output.push("-an");
+	output.push("-movflags", "+faststart");
+	return output;
+}
+
+function singleTrackCopyOutputArgs(
+	audioInputIndex: number | null,
+	audioBitrate: number,
+): string[] {
+	const output = ["-map", "0:v:0"];
+	if (audioInputIndex !== null) output.push("-map", `${audioInputIndex}:a:0`);
+	output.push("-c:v", "copy");
+	if (audioInputIndex !== null)
+		output.push("-c:a", "aac", "-b:a", `${audioBitrate}k`, "-shortest");
+	else output.push("-an");
+	output.push("-movflags", "+faststart");
+	return output;
+}
+
 export async function convertZoomRecording(
 	file: File,
 	target: FormatDefinition,
@@ -541,14 +613,17 @@ export async function convertZoomRecording(
 	onProgress?.(0.02);
 	const recording = await readZoomRecording(file, wantsVideo ? "all" : "audio");
 	onProgress?.(0.2);
-	if (wantsVideo && recording.videoTracks.length === 0)
+	const videoTracks = recording.videoTracks.filter(
+		(track) => track.data.length > 0,
+	);
+	if (wantsVideo && videoTracks.length === 0)
 		throw new ZoomRecoveryError(
 			"No recoverable H.264 video tracks were found. Choose M4A or WAV if this was an audio-only recording.",
 			"UNSUPPORTED_MEDIA",
 		);
-	if (recording.videoTracks.length > MAX_VIDEO_TRACKS)
+	if (videoTracks.length > MAX_VIDEO_TRACKS)
 		throw new ZoomRecoveryError(
-			`This recording has ${recording.videoTracks.length} video tracks; browser recovery supports up to ${MAX_VIDEO_TRACKS}.`,
+			`This recording has ${videoTracks.length} video tracks; browser recovery supports up to ${MAX_VIDEO_TRACKS}.`,
 			"UNSUPPORTED_MEDIA",
 		);
 	if (!wantsVideo && recording.summary.audio?.encoding === "unknown")
@@ -568,23 +643,15 @@ export async function convertZoomRecording(
 	const token = crypto.randomUUID().replaceAll("-", "");
 	const createdFiles: string[] = [];
 	const inputArgs: string[] = [];
-	const videoTracks = recording.videoTracks.filter(
-		(track) => track.data.length > 0,
-	);
+	const videoInputNames: string[] = [];
 	try {
 		if (wantsVideo) {
 			for (let index = 0; index < videoTracks.length; index += 1) {
 				const name = `zoom-${token}-video-${index}.h264`;
 				await ffmpeg.writeFile(name, videoTracks[index].data);
 				createdFiles.push(name);
-				inputArgs.push(
-					"-fflags",
-					"+genpts",
-					"-framerate",
-					videoTracks[index].frameRate.toFixed(2),
-					"-i",
-					name,
-				);
+				videoInputNames.push(name);
+				inputArgs.push(...rawVideoInputArgs(name, videoTracks[index]));
 				onProgress?.(
 					0.32 + ((index + 1) / Math.max(1, videoTracks.length)) * 0.1,
 				);
@@ -592,21 +659,14 @@ export async function convertZoomRecording(
 		}
 
 		let audioInputIndex: number | null = null;
+		let audioInputName: string | null = null;
 		if (recording.audioData?.length && recording.summary.audio) {
 			const name = `zoom-${token}-audio.pcm`;
 			await ffmpeg.writeFile(name, recording.audioData);
 			createdFiles.push(name);
+			audioInputName = name;
 			audioInputIndex = wantsVideo ? videoTracks.length : 0;
-			inputArgs.push(
-				"-f",
-				"s16le",
-				"-ar",
-				String(recording.summary.audio.sampleRate),
-				"-ac",
-				String(recording.summary.audio.channels),
-				"-i",
-				name,
-			);
+			inputArgs.push(...rawAudioInputArgs(name, recording.summary.audio));
 		}
 
 		const outputName = `zoom-${token}${target.extensions[0]}`;
@@ -616,33 +676,17 @@ export async function convertZoomRecording(
 		const audioBitrate = Math.round(96 + (normalized / 100) * 160);
 		const outputArgs: string[] = [];
 		if (wantsVideo) {
-			const mediaStarts = [
-				...videoTracks.map((track) => track.firstDecodableTimestamp),
-				...(audioInputIndex !== null && recording.summary.audio
-					? [recording.summary.audio.firstTimestamp]
-					: []),
-			].filter((timestamp) => timestamp > 0);
-			const globalStart = mediaStarts.length ? Math.min(...mediaStarts) : 0;
-			const { filter, outputLabel } = gridFilter(videoTracks, globalStart);
-			outputArgs.push("-filter_complex", filter, "-map", `[${outputLabel}]`);
-			if (audioInputIndex !== null)
-				outputArgs.push("-map", `${audioInputIndex}:a:0`);
 			outputArgs.push(
-				"-r",
-				"30",
-				"-c:v",
-				"libx264",
-				"-preset",
-				"ultrafast",
-				"-crf",
-				String(crf),
-				"-pix_fmt",
-				"yuv420p",
+				...(videoTracks.length === 1
+					? singleTrackCopyOutputArgs(audioInputIndex, audioBitrate)
+					: videoOutputArgs(
+							videoTracks,
+							audioInputIndex,
+							recording.summary.audio,
+							crf,
+							audioBitrate,
+						)),
 			);
-			if (audioInputIndex !== null)
-				outputArgs.push("-c:a", "aac", "-b:a", `${audioBitrate}k`, "-shortest");
-			else outputArgs.push("-an");
-			outputArgs.push("-movflags", "+faststart");
 		} else {
 			outputArgs.push("-map", "0:a:0", "-vn");
 			if (target.id === "wav") outputArgs.push("-c:a", "pcm_s16le");
@@ -657,17 +701,53 @@ export async function convertZoomRecording(
 				);
 		}
 
-		const progressHandler = ({ progress }: { progress: number }) =>
-			onProgress?.(0.44 + Math.max(0, Math.min(1, progress)) * 0.54);
+		let highestProgress = 0.44;
+		const progressHandler = ({ progress }: { progress: number }) => {
+			highestProgress = Math.max(
+				highestProgress,
+				0.44 + Math.max(0, Math.min(1, progress)) * 0.54,
+			);
+			onProgress?.(highestProgress);
+		};
 		ffmpeg.on("progress", progressHandler);
 		try {
-			const exitCode = await ffmpeg.exec(
+			let exitCode = await ffmpeg.exec(
 				[...inputArgs, ...outputArgs, outputName],
 				30 * 60 * 1_000,
 			);
+			if (exitCode !== 0 && wantsVideo && videoTracks.length > 1) {
+				const candidates = videoTracks
+					.map((track, index) => ({
+						track,
+						name: videoInputNames[index],
+					}))
+					.sort((left, right) => right.track.bytes - left.track.bytes);
+				for (const candidate of candidates) {
+					await ffmpeg.deleteFile(outputName).catch(() => undefined);
+					const retryInputArgs = rawVideoInputArgs(
+						candidate.name,
+						candidate.track,
+					);
+					const retryAudioIndex =
+						audioInputName && recording.summary.audio ? 1 : null;
+					if (audioInputName && recording.summary.audio)
+						retryInputArgs.push(
+							...rawAudioInputArgs(audioInputName, recording.summary.audio),
+						);
+					const retryOutputArgs = singleTrackCopyOutputArgs(
+						retryAudioIndex,
+						audioBitrate,
+					);
+					exitCode = await ffmpeg.exec(
+						[...retryInputArgs, ...retryOutputArgs, outputName],
+						30 * 60 * 1_000,
+					);
+					if (exitCode === 0) break;
+				}
+			}
 			if (exitCode !== 0)
 				throw new ZoomRecoveryError(
-					"FFmpeg could not assemble the recovered Zoom streams. The source may be incomplete or use a newer codec.",
+					"FFmpeg could not decode any recovered Zoom video track. The source may be incomplete or use a newer codec.",
 					"UNSUPPORTED_MEDIA",
 				);
 		} finally {

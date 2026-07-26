@@ -163,14 +163,15 @@ describe("Zoom recording recovery", () => {
 		expect(decoded.videoTracks[0].data.length).toBeGreaterThan(0);
 	});
 
-	it("identifies the small _02 control file", () => {
+	it("identifies Zoom control metadata without relying on its suffix", () => {
 		const control = new Uint8Array(72);
 		const view = new DataView(control.buffer);
 		view.setUint32(0, HEADER, true);
-		view.setUint32(4, 64, true);
+		view.setUint32(4, 128, true);
 		expect(() => decodeZoomRecording(control)).toThrowError(
 			expect.objectContaining<Partial<ZoomRecoveryError>>({
 				code: "CONTROL_FILE",
+				message: expect.stringMatching(/other matching .zoom file/i),
 			}),
 		);
 	});
