@@ -206,8 +206,8 @@ function Home() {
 								</span>
 							</p>
 							<p className="text-ink-soft">
-								If you also select <span className="font-mono">_02.zoom</span>,
-								it is paired automatically.
+								Up to 2 GB. Select <span className="font-mono">_02.zoom</span>{" "}
+								too, and it is paired automatically.
 							</p>
 						</div>
 						<div className="grid grid-cols-2 border-t border-line sm:grid-cols-3 lg:grid-cols-6">

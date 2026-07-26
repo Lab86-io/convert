@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	decodeZoomRecording,
 	inspectZoomRecording,
+	MAX_BROWSER_ZOOM_BYTES,
+	validateZoomRecordingSize,
 	type ZoomRecoveryError,
 } from "./zoom";
 
@@ -128,6 +130,21 @@ describe("Zoom recording recovery", () => {
 		const damaged = recording().slice(0, -3);
 		expect(() => decodeZoomRecording(damaged)).toThrow(
 			/extends past|truncated/i,
+		);
+	});
+
+	it("accepts Zoom recordings up to 2 GiB", () => {
+		expect(MAX_BROWSER_ZOOM_BYTES).toBe(2 * 1024 * 1024 * 1024);
+		expect(() =>
+			validateZoomRecordingSize(MAX_BROWSER_ZOOM_BYTES),
+		).not.toThrow();
+		expect(() =>
+			validateZoomRecordingSize(MAX_BROWSER_ZOOM_BYTES + 1),
+		).toThrowError(
+			expect.objectContaining<Partial<ZoomRecoveryError>>({
+				code: "TOO_LARGE",
+				message: expect.stringMatching(/2 GB/),
+			}),
 		);
 	});
 });

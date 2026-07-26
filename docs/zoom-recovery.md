@@ -14,10 +14,12 @@ general decoder for Zoom cloud recordings or the standard MP4/M4A exports.
    screen-share, audio, resolution, and duration information.
 4. Recover a gallery MP4, or select M4A/WAV to extract only the audio.
 
-Files never leave the browser. The 500 MB limit is deliberate: the original
-container, extracted streams, and FFmpeg virtual filesystem can briefly coexist
-in memory. Larger or unsupported recordings should be preserved unchanged and
-opened with the Zoom desktop app on the computer that created them.
+Files never leave the browser. Zoom source recordings up to 2 GB are accepted.
+Because the original container, extracted streams, and FFmpeg virtual filesystem
+can briefly coexist in memory, larger recordings need substantial free memory
+and may exceed the limits of some browsers or devices. Larger or unsupported
+recordings should be preserved unchanged and opened with the Zoom desktop app on
+the computer that created them.
 
 ## What the engine recovers
 

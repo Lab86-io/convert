@@ -20,7 +20,8 @@ or server-side file processing.
 
 Only valid edges are exposed in the UI. Animated image inputs use their first
 frame, scanned PDFs need OCR, and complex Word layout may be simplified. Media
-conversion is capped at 500 MB because it runs in browser memory.
+conversion is capped at 500 MB because it runs in browser memory. Zoom recovery
+accepts source recordings up to 2 GB.
 
 Zoom recovery recognizes the standard `_01.zoom` media and `_02.zoom` control
 pair, validates the proprietary packet container, and preserves independent

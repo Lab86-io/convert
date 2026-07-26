@@ -1,9 +1,5 @@
 import type { FormatDefinition } from "../formats";
-import {
-	getFfmpeg,
-	MAX_BROWSER_MEDIA_BYTES,
-	type ProgressCallback,
-} from "./ffmpeg";
+import { getFfmpeg, type ProgressCallback } from "./ffmpeg";
 
 const ZOOM_PACKET_HEADER = 0x2c05f158;
 const ZOOM_PACKET_TRAILER = 0x84ad52e2;
@@ -11,6 +7,7 @@ const ZOOM_FILE_HEADER_BYTES = 96;
 const ZOOM_SAMPLE_HEADER_BYTES = 48;
 const MAX_PACKET_COUNT = 2_000_000;
 const MAX_VIDEO_TRACKS = 16;
+export const MAX_BROWSER_ZOOM_BYTES = 2 * 1024 * 1024 * 1024;
 
 const MEDIA_AUDIO = 4;
 const MEDIA_CAMERA = 0x10;
@@ -414,12 +411,16 @@ export function decodeZoomRecording(
 	};
 }
 
-async function readZoomRecording(file: File, mode: ExtractMode) {
-	if (file.size > MAX_BROWSER_MEDIA_BYTES)
+export function validateZoomRecordingSize(size: number): void {
+	if (size > MAX_BROWSER_ZOOM_BYTES)
 		throw new ZoomRecoveryError(
-			"Browser Zoom recovery is limited to 500 MB. Keep the original files and use the Zoom desktop app for larger recordings.",
+			"Browser Zoom recovery is limited to 2 GB. Keep the original files and use the Zoom desktop app for larger recordings.",
 			"TOO_LARGE",
 		);
+}
+
+async function readZoomRecording(file: File, mode: ExtractMode) {
+	validateZoomRecordingSize(file.size);
 	return decodeZoomRecording(await file.arrayBuffer(), mode);
 }
 
