@@ -33,14 +33,17 @@ validation, the large `_01.zoom` contained:
 
 The small `_02.zoom` contained control metadata rather than media samples. The
 recovery engine validates every packet boundary and trailer before reading its
-payload, groups video by Zoom's stream identifier, starts each stream at its
-first decodable IDR frame, prefixes discovered SPS/PPS parameter sets, and
-places all detected camera or screen tracks in an MP4 grid. It never executes
-Zoom binaries and does not upload source data.
+payload, recognizes mono and stereo signed 16-bit PCM from packet duration or
+timestamp spacing, groups video by Zoom's stream identifier, starts each stream
+at its first decodable IDR frame, prefixes discovered SPS/PPS parameter sets,
+and places all detected camera or screen tracks in an MP4 grid. It never
+executes Zoom binaries and does not upload source data.
 
-Unsupported packet layouts, non-PCM audio, malformed sizes, truncated trailers,
-more than 16 video streams, and metadata-only `_02` inputs fail with an explicit
-message instead of producing a partial file silently.
+If a recording contains recoverable H.264 video but an unrecognized audio
+layout, MP4 recovery continues with a clearly labeled silent output. Audio-only
+M4A/WAV recovery still rejects unrecognized audio instead of emitting a corrupt
+file. Unsupported packet layouts, malformed sizes, truncated trailers, more
+than 16 video streams, and metadata-only `_02` inputs fail explicitly.
 
 ## Research and validation
 

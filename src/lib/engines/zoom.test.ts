@@ -52,8 +52,9 @@ function videoProperty(id = 41, width = 640, height = 360) {
 	return output;
 }
 
-function recording() {
-	const audio = packet(4, 1_000, 10, audioProperty(), new Uint8Array(640));
+function recording(
+	audioPackets = [packet(4, 1_000, 10, audioProperty(), new Uint8Array(640))],
+) {
 	const video = packet(
 		0x10,
 		1_020,
@@ -72,16 +73,23 @@ function recording() {
 		new Uint8Array([0, 0, 0, 1, 0x41, 0x9a]),
 	);
 	const output = new Uint8Array(
-		1_024 + audio.length + video.length + continuation.length,
+		1_024 +
+			audioPackets.reduce((sum, audio) => sum + audio.length, 0) +
+			video.length +
+			continuation.length,
 	);
 	const view = new DataView(output.buffer);
 	view.setUint32(0, HEADER, true);
 	view.setUint32(4, TRAILER, true);
 	view.setUint32(32, 902_657, true);
 	view.setUint32(36, 1_024, true);
-	output.set(audio, 1_024);
-	output.set(video, 1_024 + audio.length);
-	output.set(continuation, 1_024 + audio.length + video.length);
+	let offset = 1_024;
+	for (const audio of audioPackets) {
+		output.set(audio, offset);
+		offset += audio.length;
+	}
+	output.set(video, offset);
+	output.set(continuation, offset + video.length);
 	return output;
 }
 
@@ -92,6 +100,7 @@ describe("Zoom recording recovery", () => {
 		expect(summary.packetCount).toBe(3);
 		expect(summary.audio).toMatchObject({
 			sampleRate: 32_000,
+			channels: 1,
 			packetCount: 1,
 			encoding: "pcm-s16le",
 		});
@@ -112,6 +121,46 @@ describe("Zoom recording recovery", () => {
 			new Uint8Array([0, 0, 0, 1, 0x67]),
 		);
 		expect(decoded.videoTracks[0].data).toContain(0x65);
+	});
+
+	it("recognizes stereo 16-bit PCM audio", () => {
+		const stereo = packet(4, 1_000, 10, audioProperty(), new Uint8Array(1_280));
+		const decoded = decodeZoomRecording(recording([stereo]));
+		expect(decoded.summary.audio).toMatchObject({
+			sampleRate: 32_000,
+			channels: 2,
+			encoding: "pcm-s16le",
+		});
+	});
+
+	it("uses audio timestamp deltas when packet duration is unavailable", () => {
+		const audioPackets = [
+			packet(4, 1_000, -1, audioProperty(), new Uint8Array(1_280)),
+			packet(4, 1_020, -1, audioProperty(), new Uint8Array(1_280)),
+		];
+		const decoded = decodeZoomRecording(recording(audioPackets));
+		expect(decoded.summary.audio).toMatchObject({
+			sampleRate: 32_000,
+			channels: 1,
+			encoding: "pcm-s16le",
+		});
+	});
+
+	it("keeps recoverable video when the audio layout is unknown", () => {
+		const compressedLikeAudio = packet(
+			4,
+			1_000,
+			10,
+			audioProperty(),
+			new Uint8Array(137),
+		);
+		const decoded = decodeZoomRecording(
+			recording([compressedLikeAudio]),
+			"all",
+		);
+		expect(decoded.summary.audio?.encoding).toBe("unknown");
+		expect(decoded.audioData).toBeUndefined();
+		expect(decoded.videoTracks[0].data.length).toBeGreaterThan(0);
 	});
 
 	it("identifies the small _02 control file", () => {

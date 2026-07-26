@@ -80,8 +80,10 @@ function zoomDetails(item: QueueItem): string | null {
 		resolution ? `${resolution.width}×${resolution.height}` : "",
 		summary.audio
 			? summary.audio.encoding === "pcm-s16le"
-				? `${Math.round(summary.audio.sampleRate / 1_000)} kHz audio`
-				: "Audio detected"
+				? `${Math.round(summary.audio.sampleRate / 1_000)} kHz ${summary.audio.channels === 2 ? "stereo" : "mono"} audio`
+				: item.target.id === "mp4"
+					? "unsupported audio · MP4 will be silent"
+					: "unsupported audio format"
 			: "",
 		summary.durationMs > 0 ? formatDuration(summary.durationMs) : "",
 		item.zoom?.companionName ? "control file paired" : "",

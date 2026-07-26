@@ -8,6 +8,7 @@ const ZOOM_SAMPLE_HEADER_BYTES = 48;
 const MAX_PACKET_COUNT = 2_000_000;
 const MAX_VIDEO_TRACKS = 16;
 export const MAX_BROWSER_ZOOM_BYTES = 2 * 1024 * 1024 * 1024;
+const PCM_SAMPLE_RATES = [8_000, 16_000, 32_000, 48_000] as const;
 
 const MEDIA_AUDIO = 4;
 const MEDIA_CAMERA = 0x10;
@@ -17,6 +18,7 @@ type ExtractMode = "none" | "audio" | "all";
 
 export interface ZoomAudioSummary {
 	sampleRate: number;
+	channels: 1 | 2;
 	packetCount: number;
 	bytes: number;
 	encoding: "pcm-s16le" | "unknown";
@@ -70,6 +72,12 @@ interface ParsedZoomRecording {
 	>;
 }
 
+interface PcmAudioLayout {
+	encoding: "pcm-s16le";
+	sampleRate: number;
+	channels: 1 | 2;
+}
+
 export class ZoomRecoveryError extends Error {
 	constructor(
 		message: string,
@@ -92,6 +100,51 @@ function align4(value: number): number {
 function timestampNumber(value: bigint): number {
 	const number = Number(value);
 	return Number.isSafeInteger(number) ? number : 0;
+}
+
+function detectPcmAudioLayout(
+	dataSizes: readonly number[],
+	timestamps: readonly number[],
+	packetDurations: readonly number[],
+	declaredRates: readonly number[],
+): PcmAudioLayout | null {
+	const rates = [...new Set([...declaredRates, ...PCM_SAMPLE_RATES])];
+	let best: { layout: PcmAudioLayout; score: number } | null = null;
+
+	for (const sampleRate of rates) {
+		for (const channels of [1, 2] as const) {
+			let comparable = 0;
+			let matches = 0;
+			for (let index = 0; index < dataSizes.length; index += 1) {
+				const durations = [
+					packetDurations[index] > 0 && packetDurations[index] <= 1_000
+						? packetDurations[index]
+						: 0,
+					index + 1 < timestamps.length
+						? timestamps[index + 1] - timestamps[index]
+						: 0,
+				].filter((duration) => duration > 0 && duration <= 1_000);
+				if (!durations.length) continue;
+				comparable += 1;
+				if (
+					durations.some((duration) => {
+						const expected = (sampleRate * duration * channels * 2) / 1_000;
+						const tolerance = Math.max(4, expected * 0.02);
+						return Math.abs(dataSizes[index] - expected) <= tolerance;
+					})
+				)
+					matches += 1;
+			}
+			const score = comparable > 0 ? matches / comparable : 0;
+			if (score >= 0.8 && (!best || score > best.score))
+				best = {
+					layout: { encoding: "pcm-s16le", sampleRate, channels },
+					score,
+				};
+		}
+	}
+
+	return best?.layout ?? null;
 }
 
 function hasAnnexBNalu(data: Uint8Array, wantedType: number): boolean {
@@ -192,9 +245,11 @@ export function decodeZoomRecording(
 
 	const tracks = new Map<string, MutableTrack>();
 	const audioParts: Uint8Array[] = [];
+	const audioDataSizes: number[] = [];
+	const audioTimestamps: number[] = [];
+	const audioPacketDurations: number[] = [];
 	let audioBytes = 0;
 	let audioPackets = 0;
-	let pcmMatches = 0;
 	let firstAudioTimestamp = Number.POSITIVE_INFINITY;
 	let lastAudioTimestamp = 0;
 	const sampleRates = new Map<number, number>();
@@ -256,22 +311,23 @@ export function decodeZoomRecording(
 		}
 
 		if (type === MEDIA_AUDIO && dataSize > 0) {
-			const declaredRate = propertySize >= 4 ? int32(propertyOffset) : 0;
-			const sampleRate =
-				declaredRate >= 8_000 && declaredRate <= 192_000
-					? declaredRate
-					: 32_000;
-			sampleRates.set(sampleRate, (sampleRates.get(sampleRate) ?? 0) + 1);
+			let declaredRate = 0;
+			for (let offset = 0; offset + 4 <= propertySize; offset += 4) {
+				const candidate = int32(propertyOffset + offset);
+				if (candidate >= 8_000 && candidate <= 192_000) {
+					declaredRate = candidate;
+					break;
+				}
+			}
+			if (declaredRate > 0)
+				sampleRates.set(declaredRate, (sampleRates.get(declaredRate) ?? 0) + 1);
 			audioPackets += 1;
 			audioBytes += dataSize;
 			firstAudioTimestamp = Math.min(firstAudioTimestamp, timestamp);
 			lastAudioTimestamp = Math.max(lastAudioTimestamp, timestamp);
-			if (
-				packetDuration > 0 &&
-				packetDuration <= 1_000 &&
-				Math.abs(dataSize - (sampleRate * packetDuration * 2) / 1_000) <= 4
-			)
-				pcmMatches += 1;
+			audioDataSizes.push(dataSize);
+			audioTimestamps.push(timestamp);
+			audioPacketDurations.push(packetDuration);
 			if (extractMode === "audio" || extractMode === "all")
 				audioParts.push(bytes.subarray(dataStart, dataStart + dataSize));
 		}
@@ -325,12 +381,18 @@ export function decodeZoomRecording(
 			"UNSUPPORTED_MEDIA",
 		);
 
-	const sampleRate =
-		[...sampleRates.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 32_000;
-	const audioEncoding =
-		audioPackets > 0 && pcmMatches / audioPackets >= 0.9
-			? "pcm-s16le"
-			: "unknown";
+	const declaredRates = [...sampleRates.entries()]
+		.sort((a, b) => b[1] - a[1])
+		.map(([rate]) => rate);
+	const pcmLayout = detectPcmAudioLayout(
+		audioDataSizes,
+		audioTimestamps,
+		audioPacketDurations,
+		declaredRates,
+	);
+	const sampleRate = pcmLayout?.sampleRate ?? declaredRates[0] ?? 32_000;
+	const audioEncoding = pcmLayout?.encoding ?? "unknown";
+	const audioChannels = pcmLayout?.channels ?? 1;
 	const videoSummaries: ZoomVideoTrackSummary[] = [...tracks.values()].map(
 		(track) => {
 			const firstDecodableTimestamp =
@@ -375,6 +437,7 @@ export function decodeZoomRecording(
 			audioPackets > 0
 				? {
 						sampleRate,
+						channels: audioChannels,
 						packetCount: audioPackets,
 						bytes: audioBytes,
 						encoding: audioEncoding,
@@ -404,7 +467,8 @@ export function decodeZoomRecording(
 	return {
 		summary,
 		audioData:
-			extractMode === "audio" || extractMode === "all"
+			audioEncoding !== "unknown" &&
+			(extractMode === "audio" || extractMode === "all")
 				? concatenate(audioParts)
 				: undefined,
 		videoTracks: extractedTracks,
@@ -487,14 +551,14 @@ export async function convertZoomRecording(
 			`This recording has ${recording.videoTracks.length} video tracks; browser recovery supports up to ${MAX_VIDEO_TRACKS}.`,
 			"UNSUPPORTED_MEDIA",
 		);
+	if (!wantsVideo && recording.summary.audio?.encoding === "unknown")
+		throw new ZoomRecoveryError(
+			"This recording uses an audio encoding that this browser recovery path does not yet understand.",
+			"UNSUPPORTED_MEDIA",
+		);
 	if (!wantsVideo && !recording.audioData?.length)
 		throw new ZoomRecoveryError(
 			"No recoverable audio track was found in this Zoom recording.",
-			"UNSUPPORTED_MEDIA",
-		);
-	if (recording.summary.audio?.encoding === "unknown")
-		throw new ZoomRecoveryError(
-			"This recording uses an audio encoding that this browser recovery path does not yet understand.",
 			"UNSUPPORTED_MEDIA",
 		);
 
@@ -539,7 +603,7 @@ export async function convertZoomRecording(
 				"-ar",
 				String(recording.summary.audio.sampleRate),
 				"-ac",
-				"1",
+				String(recording.summary.audio.channels),
 				"-i",
 				name,
 			);
@@ -554,7 +618,7 @@ export async function convertZoomRecording(
 		if (wantsVideo) {
 			const mediaStarts = [
 				...videoTracks.map((track) => track.firstDecodableTimestamp),
-				...(recording.summary.audio
+				...(audioInputIndex !== null && recording.summary.audio
 					? [recording.summary.audio.firstTimestamp]
 					: []),
 			].filter((timestamp) => timestamp > 0);
