@@ -1,17 +1,15 @@
 {
-	"name": "lab86 convert — anything to anything",
-	"short_name": "lab86 convert",
-	"description": "Convert images, media, documents, text, and structured data directly in your browser. Files never leave your device.",
-	"icons": [
-		{
-			"src": "icon.svg",
-			"sizes": "any",
-			"type": "image/svg+xml",
-			"purpose": "any"
-		}
-	],
-	"start_url": ".",
+	"name": "Lab86 Convert",
+	"short_name": "Convert",
+	"description": "Convert photos, video, audio, documents and data in your browser. Files are never uploaded.",
+	"id": "/",
+	"start_url": "/",
 	"display": "standalone",
-	"theme_color": "#faf6ef",
-	"background_color": "#faf6ef"
+	"theme_color": "#ff7d5e",
+	"background_color": "#ff7d5e",
+	"icons": [
+		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+		{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+	]
 }

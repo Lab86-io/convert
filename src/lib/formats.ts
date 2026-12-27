@@ -272,6 +272,17 @@ export const formatsById = new Map(
 	formats.map((format) => [format.id, format]),
 );
 
+/** The name people know a format by: JPG, not JPEG or .jpe. */
+export function formatLabel(id: string): string {
+	const names: Record<string, string> = {
+		jpeg: "JPG",
+		webp: "WebP",
+		webm: "WebM",
+		opus: "Opus",
+	};
+	return names[id] ?? id.toUpperCase();
+}
+
 const outputIds = {
 	image: ["jpeg", "png", "webp", "pdf"],
 	audio: ["mp3", "wav", "flac", "m4a", "ogg", "opus"],
@@ -297,6 +308,17 @@ function path(
 	};
 }
 
+/** Shown on the row before converting, so nothing is lost without a warning. */
+function imageNote(sourceId: string, targetId: string): string | undefined {
+	const notes = [
+		sourceId === "gif" ? "Only the first frame is converted." : "",
+		targetId === "jpeg" && ["png", "webp", "avif", "gif"].includes(sourceId)
+			? "JPG has no transparency, so see-through areas turn white."
+			: "",
+	].filter(Boolean);
+	return notes.join(" ") || undefined;
+}
+
 const imageSources = ["heic", "jpeg", "png", "webp", "avif", "gif", "bmp"];
 const audioSources = ["mp3", "wav", "flac", "aac", "m4a", "ogg", "opus"];
 const videoSources = ["mp4", "mov", "webm", "mkv", "avi", "mpeg"];
@@ -313,9 +335,7 @@ export const conversionPaths: readonly ConversionPath[] = [
 					targetId,
 					"image",
 					targetId === "jpeg" || targetId === "webp" ? "lossy" : "structural",
-					sourceId === "gif"
-						? "Animated GIFs are converted from their first frame."
-						: undefined,
+					imageNote(sourceId, targetId),
 				),
 			),
 	),
@@ -424,13 +444,14 @@ for (const conversionPath of conversionPaths) {
 	pathsBySource.set(conversionPath.sourceId, current);
 }
 
+// Never WebP by default: Safari can read it but cannot save it.
 const recommendedTargets: Record<string, string> = {
 	heic: "jpeg",
-	jpeg: "webp",
-	png: "webp",
+	jpeg: "png",
+	png: "jpeg",
 	webp: "png",
 	avif: "jpeg",
-	gif: "webp",
+	gif: "png",
 	bmp: "png",
 	mp3: "wav",
 	wav: "mp3",

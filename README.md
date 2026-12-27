@@ -1,4 +1,4 @@
-# lab86 convert
+# Lab86 Convert
 
 A private, browser-only universal file converter for
 [convert.lab86.io](https://convert.lab86.io). Drop a mixed batch, choose an
@@ -47,9 +47,34 @@ camera/screen streams in a gallery MP4. See
 - `src/lib/convert.ts` — engine dispatcher and ZIP creation
 - `src/lib/use-conversion-queue.ts` — mixed queue, per-file targets, progress,
   retries, sequential processing, and object URL lifecycle
-- `src/components/` — dropzone, file row, wordmark, and spinner
-- `src/routes/index.tsx` — universal conversion workbench
+- `src/lib/pages.ts` — every page's copy, title and description, in one place
+- `src/lib/seo.ts` — head tags, structured data, `sitemap.xml` and `llms.txt`,
+  all built from `pages.ts`
+- `src/lib/queue-context.tsx` — holds the batch above the routes, so moving
+  between pages keeps it
+- `src/components/` — the machine (dropzone), workspace, file row, and page layout
+- `src/routes/$tool.tsx` — the converter pages, such as `/heic-to-jpg`
 - `scripts/e2e-smoke.mjs` — real Chromium HEIC/data/media smoke coverage
+
+## Pages and search
+
+To change a page or add one, edit `src/lib/pages.ts`. Navigation, the sitemap,
+`llms.txt`, canonicals and structured data follow. Then:
+
+1. Set the page's `updated` date. Google ignores `<lastmod>` when it isn't true.
+2. Run `CHROMIUM_PATH=/path/to/chrome pnpm og` to redraw the share pictures.
+3. After it's live, tell Bing and the other IndexNow engines:
+
+```bash
+curl -X POST https://api.indexnow.org/indexnow \
+  -H 'content-type: application/json; charset=utf-8' \
+  -d '{"host":"convert.lab86.io","key":"244151c9f2b6bfee109113994d777ed1","urlList":["https://convert.lab86.io/heic-to-jpg"]}'
+```
+
+Add a page only when it says something the others don't. Google treats a page per
+"X to Y" pairing as [scaled content abuse](https://developers.google.com/search/docs/essentials/spam-policies),
+so related formats share one. Google Search ignores `llms.txt`; it's there for
+other assistants.
 
 ## Commands
 
@@ -62,6 +87,7 @@ pnpm typecheck
 pnpm build
 pnpm start
 pnpm verify
+pnpm og
 ```
 
 The production build copies the single-thread FFmpeg core into

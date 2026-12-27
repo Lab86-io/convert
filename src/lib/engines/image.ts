@@ -8,7 +8,13 @@ function canvasToBlob(
 	return new Promise((resolve, reject) => {
 		canvas.toBlob(
 			(blob) => {
-				if (!blob) reject(new Error(`This browser cannot encode ${type}.`));
+				// Safari cannot write WebP: it hands back a PNG instead of failing.
+				if (!blob || blob.type !== type)
+					reject(
+						new Error(
+							`This browser cannot save ${type.replace("image/", "").toUpperCase()} files. Choose another format.`,
+						),
+					);
 				else resolve(blob);
 			},
 			type,

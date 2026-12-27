@@ -1,50 +1,13 @@
-import {
-	AlertCircle,
-	CheckCircle2,
-	Download,
-	FileAudio,
-	FileImage,
-	FileJson,
-	FileText,
-	FileVideo,
-	RotateCcw,
-	X,
-} from "lucide-react";
-import { formatBytes, getCompatibleTargets } from "../lib/formats";
+import { Download, RotateCcw, X } from "lucide-react";
+import { formatBytes, formatLabel, getCompatibleTargets } from "../lib/formats";
 import type { QueueItem } from "../lib/use-conversion-queue";
-import { Spinner } from "./Spinner";
+import { Sheet, sheetColor } from "./Sheet";
 
 interface FileCardProps {
 	item: QueueItem;
 	onRemove: (id: string) => void;
 	onRetry: (id: string) => void;
 	onTargetChange: (id: string, targetId: string) => void;
-}
-
-function CategoryIcon({ item }: { item: QueueItem }) {
-	const className = "size-4 text-ink-soft";
-	switch (item.source.category) {
-		case "image":
-			return (
-				<FileImage className={className} strokeWidth={1.6} aria-hidden="true" />
-			);
-		case "video":
-			return (
-				<FileVideo className={className} strokeWidth={1.6} aria-hidden="true" />
-			);
-		case "audio":
-			return (
-				<FileAudio className={className} strokeWidth={1.6} aria-hidden="true" />
-			);
-		case "data":
-			return (
-				<FileJson className={className} strokeWidth={1.6} aria-hidden="true" />
-			);
-		default:
-			return (
-				<FileText className={className} strokeWidth={1.6} aria-hidden="true" />
-			);
-	}
 }
 
 function formatDuration(milliseconds: number): string {
@@ -105,130 +68,111 @@ export function FileCard({
 	const targets = getCompatibleTargets(item.source.id);
 	const recoveryDetails = zoomDetails(item);
 
+	const status = isError
+		? "Failed"
+		: isAnalyzing
+			? "Checking"
+			: isDone && item.blob
+				? formatBytes(item.blob.size)
+				: item.status === "converting"
+					? `${Math.round(item.progress * 100)}%`
+					: item.status === "queued"
+						? "Waiting"
+						: formatBytes(item.file.size);
+	const detail = isError
+		? item.error
+		: isAnalyzing
+			? "Finding the cameras, screens and sound…"
+			: (recoveryDetails ?? item.path.note);
+
 	return (
 		<li
-			className="relative px-3 py-3.5 sm:px-4"
+			className="relative px-4 py-4 sm:px-5"
 			role={isError ? "alert" : undefined}
 		>
 			{item.status === "converting" && (
 				<div
-					className="absolute inset-x-0 bottom-0 h-0.5 bg-paper-deep"
+					className="absolute inset-x-0 bottom-0 h-1.5 bg-line"
 					aria-hidden="true"
 				>
 					<div
-						className="h-full bg-accent transition-[width]"
+						className="h-full bg-link transition-[width]"
 						style={{ width: `${Math.max(3, item.progress * 100)}%` }}
 					/>
 				</div>
 			)}
-			<div className="grid items-center gap-3 md:grid-cols-[2.25rem_minmax(12rem,1fr)_5.5rem_8rem_8.5rem_6.5rem]">
-				<div
-					className={`flex size-8 shrink-0 items-center justify-center border ${isError ? "border-danger/30 bg-danger-wash" : "border-line bg-canvas"}`}
-				>
-					{isError ? (
-						<AlertCircle className="size-5 text-danger" aria-hidden="true" />
-					) : item.status === "converting" || isAnalyzing ? (
-						<Spinner className="size-5 text-accent" />
-					) : isDone ? (
-						<CheckCircle2 className="size-5 text-ok" aria-hidden="true" />
-					) : (
-						<CategoryIcon item={item} />
+			<div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 md:flex">
+				<Sheet
+					tag
+					label={formatLabel(item.source.id)}
+					color={sheetColor(item.source.category)}
+				/>
+
+				<div className="min-w-0 md:flex-1">
+					<p className="truncate font-bold" title={item.file.name}>
+						{item.file.name}
+					</p>
+					{detail && (
+						<p
+							className={`text-[0.95rem] leading-snug ${isError ? "text-danger" : "text-ink-soft"}`}
+						>
+							{detail}
+						</p>
 					)}
 				</div>
 
-				<div className="min-w-0 flex-1">
-					<p className="truncate text-xs font-semibold" title={item.file.name}>
-						{item.file.name}
-					</p>
-					{isError ? (
-						<p className="mt-1 text-xs leading-4 text-danger">{item.error}</p>
-					) : isAnalyzing ? (
-						<p className="mt-1 text-xs leading-4 text-ink-soft">
-							Inspecting the recording packet map…
-						</p>
-					) : recoveryDetails ? (
-						<p className="mt-1 text-xs leading-4 text-ink-soft">
-							{recoveryDetails}
-						</p>
-					) : item.path.note ? (
-						<p
-							className="mt-1 text-xs leading-4 text-ink-soft"
-							title={item.path.note}
-						>
-							{item.path.note}
-						</p>
-					) : null}
-				</div>
-
-				<p className="font-mono text-[11px] font-semibold uppercase text-ink-soft">
-					<span className="mr-1 text-ink-faint md:hidden">From</span>
-					{item.source.id}
-				</p>
-
-				<label className="flex items-center gap-2">
-					<span className="font-mono text-[11px] uppercase text-ink-soft md:hidden">
-						To
-					</span>
-					<select
-						value={item.target.id}
-						disabled={locked}
-						onChange={(event) => onTargetChange(item.id, event.target.value)}
-						aria-label={`Output format for ${item.file.name}`}
-						className="h-9 w-full border border-line bg-panel px-2 font-mono text-[11px] font-semibold uppercase text-ink outline-none transition-colors hover:border-ink disabled:opacity-60 focus:border-accent focus:ring-2 focus:ring-accent/20"
-					>
-						{targets.map((target) => (
-							<option key={target.id} value={target.id}>
-								{target.id}
-							</option>
-						))}
-					</select>
-				</label>
-
-				<p
-					className={`font-mono text-[11px] ${isError ? "text-danger" : "text-ink-soft"}`}
+				<button
+					type="button"
+					onClick={() => onRemove(item.id)}
+					className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full hover:bg-wash md:order-last"
 				>
-					{isError
-						? "Failed"
-						: isAnalyzing
-							? "Analyzing recording"
-							: isDone && item.blob
-								? `${formatBytes(item.blob.size)} output`
-								: item.status === "converting"
-									? `${Math.round(item.progress * 100)}% converting`
-									: `${formatBytes(item.file.size)} input`}
-				</p>
+					<X className="size-5" aria-hidden="true" />
+					<span className="sr-only">Remove {item.file.name}</span>
+				</button>
 
-				<div className="flex shrink-0 items-center gap-2 md:justify-end">
-					{isDone && item.url && (
+				<div className="col-span-3 flex flex-wrap items-center gap-3 md:gap-4">
+					<label className="flex items-center gap-2">
+						<span className="text-ink-soft">to</span>
+						<select
+							value={item.target.id}
+							disabled={locked}
+							onChange={(event) => onTargetChange(item.id, event.target.value)}
+							aria-label={`Output format for ${item.file.name}`}
+							className="h-11 cursor-pointer rounded-lg border-2 border-ink bg-paper px-2 font-bold disabled:opacity-60"
+						>
+							{targets.map((target) => (
+								<option key={target.id} value={target.id}>
+									{formatLabel(target.id)}
+								</option>
+							))}
+						</select>
+					</label>
+
+					<p
+						className={`md:w-20 md:text-right ${isError ? "font-bold text-danger" : isDone ? "font-bold text-ok" : "text-ink-soft"}`}
+					>
+						{status}
+					</p>
+
+					{isDone && item.url ? (
 						<a
 							href={item.url}
 							download={item.outputName}
-							className="inline-flex h-9 items-center gap-1.5 bg-ink px-3 text-xs font-semibold text-white transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+							className="button button-solid max-md:ml-auto"
 						>
-							<Download className="size-3.5" aria-hidden="true" />
-							<span>Download</span>
+							<Download className="size-4" aria-hidden="true" />
+							Download
 						</a>
-					)}
-					{isError && item.errorCode !== "CONTROL_FILE" && (
+					) : isError && item.errorCode !== "CONTROL_FILE" ? (
 						<button
 							type="button"
 							onClick={() => onRetry(item.id)}
-							className="inline-flex h-9 items-center gap-1.5 border border-line px-3 text-xs font-semibold hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+							className="button button-line max-md:ml-auto"
 						>
-							<RotateCcw className="size-3.5" aria-hidden="true" />
-							<span>
-								{item.errorStage === "analysis" ? "Inspect again" : "Retry"}
-							</span>
+							<RotateCcw className="size-4" aria-hidden="true" />
+							{item.errorStage === "analysis" ? "Check again" : "Retry"}
 						</button>
-					)}
-					<button
-						type="button"
-						onClick={() => onRemove(item.id)}
-						className="inline-flex size-10 items-center justify-center text-ink-faint transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-					>
-						<X className="size-4" aria-hidden="true" />
-						<span className="sr-only">Remove {item.file.name}</span>
-					</button>
+					) : null}
 				</div>
 			</div>
 		</li>
