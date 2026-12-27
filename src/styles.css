@@ -1,65 +1,339 @@
 @import "tailwindcss";
 
+/* Cooper*, the lab86.io typeface (SIL Open Font License, public/fonts/OFL.txt).
+   The size and ascent values match Lab86 Music, so the weights sit together. */
+@font-face {
+	font-family: "Cooper";
+	src: url("/fonts/cooper-400.woff2") format("woff2");
+	font-weight: 400;
+	size-adjust: 112.8%;
+	ascent-override: 102%;
+	descent-override: 36%;
+	font-display: swap;
+}
+@font-face {
+	font-family: "Cooper";
+	src: url("/fonts/cooper-500.woff2") format("woff2");
+	font-weight: 500;
+	size-adjust: 109.2%;
+	ascent-override: 102%;
+	descent-override: 36%;
+	font-display: swap;
+}
+@font-face {
+	font-family: "Cooper";
+	src: url("/fonts/cooper-700.woff2") format("woff2");
+	font-weight: 600 700;
+	size-adjust: 102.5%;
+	ascent-override: 102%;
+	descent-override: 36%;
+	font-display: swap;
+}
+
 @theme {
-	/* lab86 convert — utilitarian file workbench */
-	--color-canvas: #f2f3f5;
-	--color-panel: #ffffff;
-	--color-paper: #f2f3f5;
-	--color-paper-deep: #e8eaed;
-	--color-ink: #121417;
-	--color-ink-soft: #5e636b;
-	--color-ink-faint: #666e78;
-	--color-line: #d6d9de;
-	--color-accent: #2855d9;
-	--color-accent-deep: #173aa6;
-	--color-accent-wash: #edf2ff;
-	--color-ok: #13804e;
-	--color-danger: #b42318;
-	--color-danger-wash: #fff1f0;
+	/* Coral is this app's field, as green is Lab86 Music's. */
+	--color-coral: #ff7d5e;
+	--color-coral-deep: #f0654a;
+	--color-ink: #2b0b10;
+	--color-ink-soft: #6b4a4c;
+	--color-iron: #4a1620;
+	--color-paper: #fffdf8;
+	--color-wash: #fdece5;
+	--color-line: #ecd6cd;
+	--color-link: #1746c9;
+	--color-ok: #14613b;
+	--color-danger: #a8180f;
 
-	--font-sans:
-		ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-		"Helvetica Neue", Arial, sans-serif;
-	--font-display: var(--font-sans);
-	--font-mono:
-		ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono",
-		monospace;
+	/* One sheet colour per kind of file. */
+	--color-sheet-image: #ffb3cf;
+	--color-sheet-audio: #ffd447;
+	--color-sheet-video: #9ccbff;
+	--color-sheet-data: #8fdfbf;
+	--color-sheet-text: #d8c7ff;
+
+	--font-sans: "Cooper", Georgia, "Times New Roman", serif;
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-* {
-	box-sizing: border-box;
-}
-
-html,
-body,
-#app {
-	min-height: 100%;
+:root {
+	color-scheme: light;
 }
 
 body {
 	margin: 0;
-	background-color: var(--color-canvas);
+	background-color: var(--color-paper);
 	color: var(--color-ink);
 	font-family: var(--font-sans);
+	font-size: 1.0625rem;
+	line-height: 1.5;
 	-webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-	background-color: var(--color-accent);
-	color: #fff;
+	background-color: var(--color-ink);
+	color: var(--color-paper);
 }
 
-.drop-grid {
-	background-color: var(--color-panel);
-	background-image:
-		linear-gradient(to right, rgb(18 20 23 / 0.035) 1px, transparent 1px),
-		linear-gradient(to bottom, rgb(18 20 23 / 0.035) 1px, transparent 1px);
-	background-size: 24px 24px;
+:focus-visible {
+	outline: 3px solid var(--color-link);
+	outline-offset: 3px;
+	border-radius: 4px;
 }
 
-/* Native controls pick up the accent (range slider, checkboxes). */
 input[type="range"] {
-	accent-color: var(--color-accent);
+	accent-color: var(--color-ink);
+}
+
+h1,
+h2,
+h3 {
+	text-wrap: balance;
+}
+
+.wrap {
+	width: 100%;
+	max-width: 76rem;
+	margin-inline: auto;
+	padding-inline: max(1.25rem, 4vw);
+}
+
+.hero-title {
+	font-size: clamp(2.4rem, 1.5rem + 3.4vw, 4.25rem);
+	font-weight: 700;
+	line-height: 1.04;
+	letter-spacing: -0.01em;
+}
+
+.section-title {
+	font-size: clamp(1.6rem, 1.3rem + 1.1vw, 2.15rem);
+	font-weight: 700;
+	line-height: 1.15;
+}
+
+.text-link {
+	color: var(--color-link);
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 0.2em;
+}
+.text-link:hover {
+	color: var(--color-ink);
+}
+
+.prose-code code {
+	font-family: var(--font-mono);
+	font-size: 0.86em;
+	overflow-wrap: anywhere;
+}
+
+.button {
+	display: inline-flex;
+	min-height: 2.75rem;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	border-radius: 999px;
+	border: 2px solid var(--color-ink);
+	padding: 0.35rem 1.25rem;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 150ms, color 150ms;
+}
+.button-solid {
+	background: var(--color-ink);
+	color: var(--color-paper);
+}
+.button-solid:hover,
+.machine:hover .button-solid {
+	background: var(--color-link);
+	border-color: var(--color-link);
+}
+.button-line:hover {
+	background: var(--color-wash);
+}
+.button:disabled {
+	opacity: 0.6;
+}
+
+/* On a phone the converter links scroll sideways; the fade shows there's more. */
+@media (max-width: 47.99rem) {
+	.nav-scroll {
+		mask-image: linear-gradient(to right, #000 82%, transparent);
+		padding-right: 18%;
+	}
+}
+
+/* A sheet of paper with a turned-down corner. */
+.sheet {
+	--fold: 1.6rem;
+	position: relative;
+	display: flex;
+	background: var(--sheet, var(--color-paper));
+	color: var(--color-ink);
+	font-weight: 700;
+	clip-path: polygon(
+		0 0,
+		calc(100% - var(--fold)) 0,
+		100% var(--fold),
+		100% 100%,
+		0 100%
+	);
+}
+.sheet::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: var(--fold);
+	height: var(--fold);
+	background: rgb(43 11 16 / 0.28);
+	clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+.sheet-tag {
+	--fold: 0.7rem;
+	min-width: 3.5rem;
+	min-height: 2.9rem;
+	align-items: flex-end;
+	justify-content: center;
+	padding: 0.9rem 0.45rem 0.25rem;
+	font-size: 0.875rem;
+	line-height: 1.1;
+}
+
+/* The machine: sheets go in the top and come out converted underneath. The
+   whole thing is the file picker's label, and the drop target. */
+.machine {
+	display: block;
+	position: relative;
+	cursor: pointer;
+	padding-right: 3.6rem;
+}
+.machine-in,
+.machine-out {
+	display: flex;
+	justify-content: center;
+	gap: 0.75rem;
+	padding-inline: 8%;
+}
+.machine-in {
+	height: 7.5rem;
+	align-items: flex-end;
+}
+.machine-in .sheet {
+	flex: 0 1 8.5rem;
+	height: 7rem;
+	padding: 0.8rem 0.9rem;
+	font-size: 1.35rem;
+	line-height: 1.1;
+	transition: translate 420ms cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.machine-in .sheet:nth-child(1) {
+	rotate: -4deg;
+	translate: 0 1.1rem;
+}
+.machine-in .sheet:nth-child(2) {
+	rotate: 1.5deg;
+	translate: 0 0.2rem;
+}
+.machine-in .sheet:nth-child(3) {
+	rotate: 5deg;
+	translate: 0 1.6rem;
+}
+.machine-body {
+	position: relative;
+	z-index: 1;
+	border-radius: 1.6rem;
+	background: var(--color-iron);
+	box-shadow: inset 0 0.5rem 0 #6b2431, inset 0 -0.6rem 0 #2b0b10;
+	padding: 1.9rem 1.1rem 1.7rem;
+}
+.machine-slot {
+	position: absolute;
+	inset: 0.85rem 7% auto;
+	height: 0.45rem;
+	border-radius: 999px;
+	background: #1a0508;
+}
+.machine-panel {
+	display: flex;
+	min-height: 13rem;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	border-radius: 0.9rem;
+	background: var(--color-paper);
+	padding: 1.5rem 1rem;
+	text-align: center;
+}
+.machine-crank {
+	position: absolute;
+	z-index: 0;
+	right: 0;
+	top: 11.5rem;
+	width: 5.5rem;
+	height: 8rem;
+	transition: scale 500ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.machine-out .sheet {
+	--fold: 0rem;
+	flex: 0 1 7rem;
+	height: 4.6rem;
+	align-items: flex-end;
+	justify-content: center;
+	margin-top: -1rem;
+	padding: 0.5rem;
+	font-size: 1.25rem;
+	line-height: 1.1;
+	transition: translate 420ms cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.machine:hover .machine-in .sheet:nth-child(1) {
+	translate: 0 1.7rem;
+}
+.machine:hover .machine-in .sheet:nth-child(2) {
+	translate: 0 0.9rem;
+}
+.machine:hover .machine-in .sheet:nth-child(3) {
+	translate: 0 2.2rem;
+}
+.machine[data-drag-active] .machine-in .sheet {
+	translate: 0 3.4rem;
+}
+.machine[data-drag-active] .machine-panel {
+	background: var(--color-sheet-audio);
+}
+.machine[data-drag-active] .machine-crank {
+	scale: 1 -1;
+}
+.machine:has(input:focus-visible) .machine-panel {
+	outline: 4px solid var(--color-link);
+	outline-offset: 3px;
+}
+
+@media (min-width: 64rem) {
+	.machine-out .sheet {
+		height: 5.4rem;
+	}
+}
+
+@media (max-width: 30rem) {
+	.prose-code code {
+		font-size: 0.78em;
+	}
+	.machine-in .sheet {
+		--fold: 1.1rem;
+	}
+	.machine {
+		padding-right: 2.1rem;
+	}
+	.machine-crank {
+		right: -0.2rem;
+	}
+	.machine-in .sheet {
+		font-size: 1.1rem;
+		padding: 0.7rem 0.6rem;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,3 +1,6 @@
-# https://www.robotstxt.org/robotstxt.html
+# Search engines and AI assistants are welcome.
 User-agent: *
-Disallow:
+Content-Signal: search=yes, ai-input=yes
+Allow: /
+
+Sitemap: https://convert.lab86.io/sitemap.xml

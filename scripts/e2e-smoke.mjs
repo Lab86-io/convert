@@ -52,9 +52,12 @@ page.on("console", (message) => {
 	if (message.type() === "error") runtimeErrors.push(message.text());
 });
 
+// The format guide is a list too, so only count rows in the workspace.
+const fileRows = page.getByRole("region", { name: "Your files" }).getByRole("listitem");
+
 async function reset() {
 	await page.goto(url, { waitUntil: "domcontentloaded" });
-	await page.getByRole("heading", { name: /^convert files$/i }).waitFor();
+	await page.getByRole("heading", { name: /file converter/i }).waitFor();
 	await page.waitForTimeout(1_000);
 }
 
@@ -71,7 +74,7 @@ async function convertOne(file, target) {
 		download.waitFor({ timeout: 180_000 }).then(() => "done"),
 		retry.waitFor({ timeout: 180_000 }).then(() => "error"),
 	]);
-	if (outcome === "error") throw new Error(`Conversion failed: ${await page.getByRole("listitem").innerText()}`);
+	if (outcome === "error") throw new Error(`Conversion failed: ${await fileRows.innerText()}`);
 	return download.evaluate(async (link) => {
 		const response = await fetch(link.href);
 		const blob = await response.blob();
@@ -89,13 +92,38 @@ try {
 	await page.screenshot({ path: "/tmp/lab86-convert-home.png", fullPage: true });
 	const queueFixtures = Object.values(fixtures);
 	await page.locator('input[type="file"]').setInputFiles(queueFixtures);
-	await page.getByRole("listitem").nth(queueFixtures.length - 1).waitFor();
-	assert.equal(await page.getByRole("listitem").count(), queueFixtures.length);
+	await fileRows.nth(queueFixtures.length - 1).waitFor();
+	assert.equal(await fileRows.count(), queueFixtures.length);
 	await page.screenshot({ path: "/tmp/lab86-convert-queue.png", fullPage: true });
 
 	const csv = await convertOne(fixtures.csv);
 	assert(csv.name.endsWith(".json") && JSON.parse(csv.text)[0].count === 3);
 	console.log(`CSV smoke passed: ${csv.size} bytes`);
+
+	// Opening another converter must not lose the batch.
+	await page.getByRole("link", { name: "HEIC to JPG" }).first().click();
+	await page.waitForURL("**/heic-to-jpg");
+	assert.equal(await page.getByRole("link", { name: /download/i }).count(), 1);
+
+	const sitemap = await (await fetch(`${url}/sitemap.xml`)).text();
+	const paths = [...sitemap.matchAll(/<loc>https:\/\/convert\.lab86\.io(.*?)<\/loc>/g)].map((match) => match[1]);
+	assert(paths.length > 1, "sitemap.xml lists no pages");
+	await Promise.all(
+		paths.map(async (path) => {
+			const response = await fetch(url + path);
+			const html = await response.text();
+			assert.equal(response.status, 200, path);
+			assert.deepEqual(
+				[...html.matchAll(/<link rel="canonical" href="(.*?)"/g)].map((match) => match[1]),
+				[`https://convert.lab86.io${path}`],
+			);
+			assert.equal([...html.matchAll(/<h1/g)].length, 1, `${path} needs one h1`);
+		}),
+	);
+	const missing = await fetch(`${url}/no-such-page`);
+	assert.equal(missing.status, 404);
+	assert((await missing.text()).includes("noindex"));
+	console.log(`Search smoke passed: ${paths.length} pages`);
 
 	let heic = null;
 	if ("heic" in fixtures) {

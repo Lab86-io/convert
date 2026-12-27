@@ -1,32 +1,60 @@
-import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
-
+import {
+	createRootRoute,
+	HeadContent,
+	Outlet,
+	Scripts,
+} from "@tanstack/react-router";
+import { NotFound } from "../components/NotFound";
+import { SITE_NAME } from "../lib/pages";
+import { QueueProvider } from "../lib/queue-context";
 import appCss from "../styles.css?url";
 
-const title = "Convert any file — private, in your browser · lab86 convert";
-const description =
-	"Convert images, audio, video, documents, text, and structured data directly in your browser. No uploads, no accounts, no files retained.";
-
+// Titles, descriptions and canonicals belong to each page (see lib/seo.ts). A
+// canonical here would also be sent with every "not found" response.
 export const Route = createRootRoute({
 	head: () => ({
 		meta: [
 			{ charSet: "utf-8" },
 			{ name: "viewport", content: "width=device-width, initial-scale=1" },
-			{ title },
-			{ name: "description", content: description },
-			{ name: "theme-color", content: "#faf6ef" },
-			{ property: "og:title", content: title },
-			{ property: "og:description", content: description },
-			{ property: "og:type", content: "website" },
-			{ property: "og:url", content: "https://convert.lab86.io/" },
+			{ title: SITE_NAME },
+			{ name: "theme-color", content: "#ff7d5e" },
 		],
 		links: [
+			{
+				rel: "preload",
+				href: "/fonts/cooper-700.woff2",
+				as: "font",
+				type: "font/woff2",
+				crossOrigin: "anonymous",
+			},
+			{
+				rel: "preload",
+				href: "/fonts/cooper-400.woff2",
+				as: "font",
+				type: "font/woff2",
+				crossOrigin: "anonymous",
+			},
 			{ rel: "stylesheet", href: appCss },
+			// Google Search does not read SVG favicons, so the raster ones come first.
+			{ rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+			{
+				rel: "icon",
+				href: "/icon-192.png",
+				type: "image/png",
+				sizes: "192x192",
+			},
 			{ rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
+			{ rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
 			{ rel: "manifest", href: "/manifest.json" },
-			{ rel: "canonical", href: "https://convert.lab86.io/" },
 		],
 	}),
 	shellComponent: RootDocument,
+	component: () => (
+		<QueueProvider>
+			<Outlet />
+		</QueueProvider>
+	),
+	notFoundComponent: NotFound,
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {

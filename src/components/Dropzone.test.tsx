@@ -7,9 +7,7 @@ afterEach(cleanup);
 describe("Dropzone", () => {
 	it("accepts files from every supported family", () => {
 		render(<Dropzone onFiles={() => {}} variant="hero" />);
-		const input = screen.getByLabelText(/drop files into this batch/i, {
-			exact: false,
-		}) as HTMLInputElement;
+		const input = screen.getByLabelText(/choose files/i) as HTMLInputElement;
 		expect(input.accept).toContain("image/heic");
 		expect(input.accept).toContain("video/mp4");
 		expect(input.accept).toContain(".json");

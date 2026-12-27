@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	detectFormat,
 	formatBytes,
+	formats,
 	formatsById,
 	getCompatibleTargets,
 	getConversionPath,
@@ -124,5 +125,10 @@ describe("display helpers", () => {
 		expect(accept).toContain("video/mp4");
 		expect(accept).toContain(".docx");
 		expect(accept).toContain(".zoom");
+	});
+
+	it("never defaults to WebP, which Safari cannot save", () => {
+		for (const format of formats.filter((item) => item.canInput))
+			expect(getRecommendedTarget(format.id).id).not.toBe("webp");
 	});
 });

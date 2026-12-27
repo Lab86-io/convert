@@ -272,6 +272,17 @@ export const formatsById = new Map(
 	formats.map((format) => [format.id, format]),
 );
 
+/** The name people know a format by: JPG, not JPEG or .jpe. */
+export function formatLabel(id: string): string {
+	const names: Record<string, string> = {
+		jpeg: "JPG",
+		webp: "WebP",
+		webm: "WebM",
+		opus: "Opus",
+	};
+	return names[id] ?? id.toUpperCase();
+}
+
 const outputIds = {
 	image: ["jpeg", "png", "webp", "pdf"],
 	audio: ["mp3", "wav", "flac", "m4a", "ogg", "opus"],
@@ -424,13 +435,14 @@ for (const conversionPath of conversionPaths) {
 	pathsBySource.set(conversionPath.sourceId, current);
 }
 
+// Never WebP by default: Safari can read it but cannot save it.
 const recommendedTargets: Record<string, string> = {
 	heic: "jpeg",
-	jpeg: "webp",
-	png: "webp",
+	jpeg: "png",
+	png: "jpeg",
 	webp: "png",
 	avif: "jpeg",
-	gif: "webp",
+	gif: "png",
 	bmp: "png",
 	mp3: "wav",
 	wav: "mp3",

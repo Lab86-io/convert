@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "node scripts/e2e-smoke.mjs",
+    "og": "node scripts/render-og.mjs",
     "typecheck": "tsc --noEmit",
     "format": "biome format",
     "lint": "biome lint",
