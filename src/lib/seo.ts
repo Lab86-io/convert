@@ -108,11 +108,9 @@ export function pageHead(page: SitePage) {
 	};
 }
 
+/** The noindex tag comes from <NotFound>, which every unknown URL renders. */
 export const notFoundHead = {
-	meta: [
-		{ title: `Page not found | ${SITE_NAME}` },
-		{ name: "robots", content: "noindex" },
-	],
+	meta: [{ title: `Page not found | ${SITE_NAME}` }],
 };
 
 /** Google ignores priority and changefreq, so they are left out. */

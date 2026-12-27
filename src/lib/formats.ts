@@ -308,6 +308,17 @@ function path(
 	};
 }
 
+/** Shown on the row before converting, so nothing is lost without a warning. */
+function imageNote(sourceId: string, targetId: string): string | undefined {
+	const notes = [
+		sourceId === "gif" ? "Only the first frame is converted." : "",
+		targetId === "jpeg" && ["png", "webp", "avif", "gif"].includes(sourceId)
+			? "JPG has no transparency, so see-through areas turn white."
+			: "",
+	].filter(Boolean);
+	return notes.join(" ") || undefined;
+}
+
 const imageSources = ["heic", "jpeg", "png", "webp", "avif", "gif", "bmp"];
 const audioSources = ["mp3", "wav", "flac", "aac", "m4a", "ogg", "opus"];
 const videoSources = ["mp4", "mov", "webm", "mkv", "avi", "mpeg"];
@@ -324,9 +335,7 @@ export const conversionPaths: readonly ConversionPath[] = [
 					targetId,
 					"image",
 					targetId === "jpeg" || targetId === "webp" ? "lossy" : "structural",
-					sourceId === "gif"
-						? "Animated GIFs are converted from their first frame."
-						: undefined,
+					imageNote(sourceId, targetId),
 				),
 			),
 	),

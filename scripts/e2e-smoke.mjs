@@ -120,9 +120,13 @@ try {
 			assert.equal([...html.matchAll(/<h1/g)].length, 1, `${path} needs one h1`);
 		}),
 	);
-	const missing = await fetch(`${url}/no-such-page`);
-	assert.equal(missing.status, 404);
-	assert((await missing.text()).includes("noindex"));
+	for (const path of ["/no-such-page", "/no/such/page"]) {
+		const missing = await fetch(url + path);
+		const head = (await missing.text()).split("</head>")[0];
+		assert.equal(missing.status, 404, path);
+		assert.equal([...head.matchAll(/content="noindex"/g)].length, 1, `${path} needs one noindex`);
+		assert(!head.includes('rel="canonical"'), `${path} must not claim a canonical`);
+	}
 	console.log(`Search smoke passed: ${paths.length} pages`);
 
 	let heic = null;

@@ -4,6 +4,7 @@ import { SiteFooter, SiteHeader } from "./SiteChrome";
 export function NotFound() {
 	return (
 		<div className="flex min-h-dvh flex-col">
+			<meta name="robots" content="noindex" />
 			<div className="flex-1 bg-coral">
 				<SiteHeader />
 				<main className="wrap py-16 sm:py-24">

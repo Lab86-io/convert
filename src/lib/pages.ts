@@ -403,9 +403,9 @@ export const toolPages: readonly SitePage[] = [
 		name: "Audio",
 		title: "Convert WAV, FLAC, M4A and OGG to MP3 | Lab86 Convert",
 		description:
-			"Convert WAV, FLAC, M4A, AAC, OGG and Opus to MP3, or to each other, in your browser. Convert a batch and download a ZIP. No upload and no account.",
+			"Convert WAV, FLAC, M4A, AAC, OGG and Opus to MP3 in your browser, or make WAV, FLAC, M4A, OGG and Opus files. Convert a whole batch. No upload.",
 		heading: "Turn that recording into an MP3.",
-		lead: "Convert WAV, FLAC, M4A, AAC, OGG and Opus to MP3, or to each other. A three-minute WAV took about a second on my laptop, and it never left it.",
+		lead: "Convert WAV, FLAC, M4A, AAC, OGG and Opus to MP3, or choose WAV, FLAC, M4A, OGG or Opus instead. A three-minute WAV took about a second on my laptop, and it never left it.",
 		feed: {
 			in: [
 				["WAV", "audio"],

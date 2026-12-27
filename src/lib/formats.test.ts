@@ -131,4 +131,10 @@ describe("display helpers", () => {
 		for (const format of formats.filter((item) => item.canInput))
 			expect(getRecommendedTarget(format.id).id).not.toBe("webp");
 	});
+
+	it("warns before a see-through image becomes a JPG", () => {
+		for (const id of ["png", "webp", "avif", "gif"])
+			expect(getConversionPath(id, "jpeg")?.note).toMatch(/turn white/);
+		expect(getConversionPath("heic", "jpeg")?.note).toBeUndefined();
+	});
 });
