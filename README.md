@@ -3,7 +3,7 @@
 A private, browser-only universal file converter for
 [convert.lab86.io](https://convert.lab86.io). Drop a mixed batch, choose an
 output per file, convert sequentially, then download files individually or as
-a ZIP. The original [heic.lab86.io](https://heic.lab86.io) URL remains an alias.
+a ZIP. The original heic.lab86.io address redirects here.
 
 Files never leave the browser. There is no upload endpoint, account, database,
 or server-side file processing.
@@ -109,4 +109,6 @@ Deploy the current directory with:
 railway up --service web --environment production --detach -m "Describe release"
 ```
 
-`heic.lab86.io` remains a lab86-hosted alias and fallback.
+`heic.lab86.io` runs a second copy of this app on the lab86 Linux server. For that
+host name, `src/start.ts` redirects to `convert.lab86.io` with a 301. The copy still
+serves the converter on its local port as a fallback.
